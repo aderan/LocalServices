@@ -2,7 +2,7 @@
 
 Locove manages the repeatable steps between a local project and a running development service. It runs on the developer's Mac and keeps registrations, runtime state and logs on that machine.
 
-| Included in 0.5.1 | Outside the 0.5.1 scope |
+| Included in 0.5.2 | Outside the 0.5.2 scope |
 | --- | --- |
 | Project directories, service registration, start, stop, open, status, logs, and global shortcuts | Remote machines, cloud deployment, public hosting, shared control planes and cloud sync |
 | Local process ownership, port-conflict diagnosis, and verified port replacement for service registrations | Unattended port assignment, source-code edits to resolve conflicts, and stopping unrelated listeners |

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.2] - 2026-12-02
+
+### Fixed
+
+- The LocalServices Codex skill can register Compose subservices in a shared project. It preserves each service's Docker context and endpoints and recognizes Compose components with no shell command.
+
+Build from source on macOS. See [installation, updates, and removal](https://github.com/aderan/LocalServices/blob/v0.5.2/docs/INSTALLATION.md) for requirements and checksum instructions.
+
 ## [0.5.1] - 2026-11-27
 
 - Service readiness checks verify that the registered process owns the listening port. When the port is occupied, the workbench reports the conflict and shows the available actions.
