@@ -5,12 +5,12 @@
     build_payload.py [--source DIR] [--project-id ID] [--project-name NAME]
                      [--agent codex|claude|none] [--draft] < partial.json
 
-- stdin 收 partial JSON（最小只需 service.name / service.source / components[].id+cmd），
+- stdin 收 partial JSON（含 service.name / service.source 和组件入口），
   做最小拼装（补 schemaVersion、--source/--project-* 旗标）与结构自检后，
   把规范化 payload 打到 stdout。
 - 结构错误（cmd 不是 argv 数组、id 非法、未知字段、端口越界……）列在 stderr，退出码 2，
   不输出 payload——修好再注册。
-- 缺必要字段（name/source/组件 cmd）时自动置 service.draft=true（服务会存为草稿），
+- 缺必要字段（如 name、source、本地组件入口）时自动置 service.draft=true（服务会存为草稿），
   缺失项列在 stderr，退出码 3，payload 照常输出。
 
 退出码：0 完整可注册；3 不完整（草稿）；2 结构错误。只依赖标准库；
@@ -30,12 +30,13 @@ COMPONENT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 AGENTS = ("codex", "claude", "none")
 KINDS = ("server", "worker", "generator")
 SERVICE_KEYS = {"id", "name", "description", "source", "open", "autostart", "adapter",
-                "observe_only", "draft", "project_hint", "components", "dependencies", "evidence",
-                "edited", "accept_new", "confirmed_provision"}  # 后三者为 V2.3/V2.7 覆盖层与 compose 置信字段
+                "observe_only", "draft", "project_hint", "components", "dependencies", "endpoints",
+                "evidence", "edited", "accept_new", "confirmed_provision", "docker"}
 COMP_KEYS = {"id", "kind", "name", "cmd", "shell_script", "cwd", "env", "env_files", "port", "ready",
              "required", "start_timeout", "after", "hot", "watch", "restart_on", "ignore", "build",
              "install", "install_when", "install_marker", "auto_update", "external_cmd",
-             "external_cwd", "external_cwd_exact", "debounce"}
+             "external_cwd", "external_cwd_exact", "debounce", "run", "compose_service", "compose_project",
+             "compose_files", "provision"}
 DEP_KEYS = {"name", "probe", "affects", "managed", "note", "required", "container", "volume", "resource"}
 
 
@@ -171,7 +172,7 @@ def incomplete_reasons(payload: dict) -> list[str]:
     if not comps:
         why.append("service.components 为空")
     for i, c in enumerate(comps):
-        if not isinstance(c, dict):
+        if not isinstance(c, dict) or c.get("run") == "compose":
             continue
         has_cmd = isinstance(c.get("cmd"), list) and c["cmd"]
         has_script = isinstance(c.get("shell_script"), str) and c["shell_script"].strip()

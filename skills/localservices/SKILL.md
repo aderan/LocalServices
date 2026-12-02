@@ -25,9 +25,9 @@ description: 把本地项目/服务注册或更新到 LocalServices 工作台（
 
 字段完整说明与示例读 [payload-format.md](references/payload-format.md)（结构权威是仓库 schemas/register.schema.json）。规则：
 
-- 组件命令一律 argv 数组：Makefile 入口 `["make", "<target>"]`，npm 入口 `["npm", "run", "<script>"]`。禁止字符串拼接的隐式 shell；入口是复杂 shell 片段时用 `shell_script` 指向工程内已存在的脚本文件。
+- 本地组件命令用 argv 数组：Makefile 入口 `["make", "<target>"]`，npm 入口 `["npm", "run", "<script>"]`。复杂入口用 `shell_script` 指向工程内已存在的脚本文件。Compose 组件用 `run = "compose"` 和 `compose_service`。独立 Docker 环境的绑定字段见 [payload-format.md](references/payload-format.md#compose-组件与-docker-环境)。
 - 端口、`ready` 探针、依赖 probe 只在文件里有真实依据（README、Makefile、.env、compose ports、配置默认值）时填写；没有依据就留空，并把疑问记进 `service.evidence.unresolved`。
-- `name`、`source`（绝对路径）、组件 `cmd` 凑不齐或没把握时：置 `service.draft = true` 让服务存为草稿，把缺失字段如实列给用户，不编造端口、探针或命令。
+- `name`、`source`（绝对路径）或组件运行入口缺少依据时，置 `service.draft = true` 并列出缺失字段。
 - `revision`：目标 Project 已存在时带当前 revision（`lsctl projects --json` 的 `registry.projects[].revision`）；新建项目省略（缺省 0）。
 - `service.endpoints[]`（V3 可选）：域名公开入口 `[{host?, component, open_path?}]`；不填时按服务 id 派生 `<id>.locove`（稳定，不随显示名变化）。`component` 必须是本服务组件 id；`host` 抢占其他服务的域名会被拒绝（错误里列出占用方）。注册成功后向用户报告公开地址 `http://<host>:<域名端口><open_path>`（端口缺省 5670，来自用户设置，可用 `lsctl endpoints` 查看实际值）；域名模块默认未安装，日常打开仍用直连地址。
 

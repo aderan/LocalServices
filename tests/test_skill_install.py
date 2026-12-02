@@ -239,6 +239,36 @@ class BuildPayloadTest(unittest.TestCase):
         self.assertEqual(out["project"]["id"], "demo")
         self.assertEqual(out["project"]["agent"], "codex")
 
+    def test_compose_subservice_with_dedicated_docker_binding_is_registrable(self):
+        service = {
+            "id": "lab-n8n",
+            "name": "n8n",
+            "source": "/tmp/ai-tool-lab/apps/n8n",
+            "docker": {"context": "colima-ai-tool-lab", "autostart": True},
+            "confirmed_provision": True,
+            "endpoints": [{"component": "web"}],
+            "components": [{
+                "id": "web",
+                "run": "compose",
+                "compose_service": "n8n",
+                "compose_project": "lab-n8n",
+                "compose_files": ["compose.yml"],
+                "provision": "up",
+                "port": 5678,
+            }],
+        }
+        payload = {
+            "project": {"id": "ai-tool-lab"},
+            "directories": [{"path": "/tmp/ai-tool-lab", "role": "source"}],
+            "revision": 7,
+            "service": service,
+        }
+
+        r = self.run_tool(json.dumps(payload))
+
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), {"schemaVersion": 1, **payload})
+
     def test_cmd_string_rejected(self):
         r = self.run_tool('{"service":{"name":"D","source":"/tmp/d","components":'
                           '[{"id":"a","cmd":"make serve"}]}}')

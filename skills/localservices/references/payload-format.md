@@ -12,14 +12,22 @@
 | `service` | object | 服务定义，见下 |
 | `draft_id` | string \| null | 转正草稿时填 |
 
-`service` 字段：`id`（同 project id 规则，缺省从 name 派生）、`name`、`description`、`source`（工程绝对路径，必填）、`open`（启动后打开的 URL，可为 null）、`autostart`、`adapter`、`observe_only`、`draft`、`project_hint`、`components[]`、`dependencies[]`、`evidence`、`edited[]`、`accept_new[]`、`confirmed_provision`（V2）。服务器只接受这些键，未知键整单拒绝。
+`service` 字段：`id`（同 project id 规则）、`name`、`description`、`source`（服务目录的绝对路径，必填）、`open`（启动后打开的 URL，可为 null）、`autostart`、`adapter`、`observe_only`、`draft`、`project_hint`、`components[]`、`dependencies[]`、`endpoints[]`、`evidence`、`edited[]`、`accept_new[]`、`docker`、`confirmed_provision`（V2）。
+
+一个项目有多个子服务时，复用同一个 `project.id`，每个服务显式填写独立的 `service.id` 和 `service.source`。项目根目录放在 `directories`，服务的 Compose 文件放在对应子目录。依次提交服务，每次使用项目当前的 `revision`。
 
 V2 覆盖层字段（V2.3）：
 
 - `service.edited: [dotted paths]`——本次人工确认改过的字段（如 `"name"`、`"components[api].port"`）。注册成功（created/updated）后这些路径的最终值写入覆盖层，之后重新识别/注册会优先应用覆盖值（dry_run diff 也在应用覆盖后计算，预览=实际）。
 - `service.accept_new: [paths]`（或 `["*"]`）——显式清除指定覆盖（"采用新值"）。仅在用户明确放弃旧值时携带。
 
-V2 compose 字段（V2.7）：组件可带 `run = "compose"`（此时无 `cmd`，不校验 cmd）、`compose_service`（必填）、`compose_project`（缺省 = cwd 目录名）、`compose_files[]`（缺省自动探测）、`provision = "existing" | "up"`。`provision = "up"` 允许创建/拉取容器，注册 payload 必须显式 `service.confirmed_provision = true`（用户已知情同意），否则 400 拒绝。
+## Compose 组件与 Docker 环境
+
+- Compose 组件填写 `run = "compose"` 和 `compose_service`（Compose 文件中的服务名）。可选 `compose_project`（默认为 `cwd` 目录名）和 `compose_files[]`（默认为自动探测）。本地进程的 `cmd` 或 `shell_script` 留空。
+- `provision = "existing"` 只启动已有容器。`provision = "up"` 可拉取镜像和创建容器，获用户授权后同时填写 `service.confirmed_provision = true`。
+- `service.docker = {context, endpoint?, autostart?}` 将服务绑定到指定的本机 Docker context。`autostart` 控制服务启动时可否按需启动绑定的 Colima profile，默认 `false`。它独立于 `service.autostart` 和 `confirmed_provision`。
+
+## 组件与依赖
 
 `components[]` 常用字段：`id`（`^[a-z0-9][a-z0-9_-]*$`）、`kind`（server / worker / generator）、`name`、`cmd`（**argv 数组**，`cmd[0]` 须可解析：绝对路径 / PATH / `$source/node_modules/.bin` / 相对 `$source`）、`shell_script`（替代 cmd：指向工程内已存在脚本，由 /bin/sh 执行）、`cwd`（相对 source）、`env` / `env_files`、`port`（1–65535，且不得与已加载清单冲突）、`ready`（`{http?, tcp?, json_ok?, timeout?}`，探针端口须与本组件 port 一致）、`required`、`after`（先启动的组件 id）、`hot` / `watch` / `restart_on` / `ignore`、`build` / `install` / `install_when` / `install_marker`、`auto_update`、`external_cmd` / `external_cwd` / `external_cwd_exact`、`start_timeout`、`debounce`。
 
@@ -27,7 +35,7 @@ V2 compose 字段（V2.7）：组件可带 `run = "compose"`（此时无 `cmd`�
 
 `evidence`：`{agent, summary, files[], analyzed_at, unresolved[]}`——记录依据来自哪些文件、哪些问题没解决。端口/探针没把握就写进 `unresolved`，不要编造。
 
-草稿：`service.draft = true`，或缺 `name` / `source` / 组件 `cmd`（或 shell_script）时，服务存为草稿（返回 `draft_id`，不进 services/，不可启动）。
+草稿：`service.draft = true`，或缺 `name`、`source`、组件列表或本地组件的 `cmd` / `shell_script` 时，服务存为草稿（返回 `draft_id`，不可启动）。
 
 幂等身份 = `source` + 组件 `cwd` 集合 + `cmd` argv 集合：同 id 同身份同内容 → `unchanged`；同身份不同 id（同 Project）→ 返回既有 id，`duplicate`；同 id 不同身份 → 需正确 `revision`，否则 409（响应含 `current_revision`）。
 
